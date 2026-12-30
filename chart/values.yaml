@@ -1,0 +1,5 @@
+image: tasks:1.0
+versionLabel: v1
+secretName: tasks-auth
+host: tasks.test
+ingressClass: nginx
