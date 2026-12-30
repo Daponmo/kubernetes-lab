@@ -1,6 +1,18 @@
 # Kubernetes Lab · API de tareas
 
-Practica con un clúster local de Minikube. La API de Python sirve una lista fija de tareas. Cada respuesta de `/` identifica el pod y la versión para que puedas observar qué cambia durante un despliegue.
+¿Qué ocurre con una API cuando aumenta el tráfico o cuando hay que revertir una actualización? En este laboratorio desplegarás una pequeña API de Python en un clúster local de **Minikube** y observarás cómo responde Kubernetes en ambos casos.
+
+El objetivo es aprender a **mantener un servicio disponible mientras cambia la carga o la configuración**. La API devuelve una lista fija de tareas y funciona sin base de datos. Así puedes repetir los ejercicios en tu equipo sin contratar servicios en la nube.
+
+## Del código al clúster
+
+1. **Construcción y pruebas.** Docker empaqueta la [API](app.py) en una imagen. GitHub Actions ejecuta [las comprobaciones](check.sh) en cada cambio para validar el chart de Helm y probar el contenedor.
+2. **Despliegue local.** Cargas la imagen en Minikube e instalas el [chart de Helm](chart/). El Deployment gestiona las réplicas de la API. Cada réplica se ejecuta en un pod y recibe la versión desde un ConfigMap y el token de acceso desde un Secret.
+3. **Operación.** Generas tráfico para observar cómo el autoescalador horizontal (HPA) ajusta el número de réplicas según el uso de CPU. Después cambias la versión que muestra la API y usas el historial de Helm para recuperar la configuración anterior.
+
+## Cómo llega una petición a la API
+
+El controlador de Ingress recibe las peticiones dirigidas a `tasks.test`. La regla de Ingress identifica el Service de la API, que agrupa los pods disponibles bajo una dirección estable aunque las réplicas cambien.
 
 ```mermaid
 flowchart LR
@@ -9,6 +21,12 @@ flowchart LR
   Secret --> Pods
   HPA --> Deployment --> Pods
 ```
+
+| Petición | Qué puedes comprobar |
+| --- | --- |
+| `GET /` | Qué pod respondió y qué versión muestra. Repite la petición durante la actualización para observar la transición de `v1` a `v2`. |
+| `GET /healthz` | Si la API responde. Kubernetes usa esta ruta para decidir cuándo enviar tráfico al pod y cuándo reiniciar el contenedor tras fallos repetidos. |
+| `GET /tasks` | Si funciona el control de acceso. Con un token válido recibes la lista de tareas. Sin él, la API devuelve `401 Unauthorized`. |
 
 ## 1. Comprobar la aplicación
 
